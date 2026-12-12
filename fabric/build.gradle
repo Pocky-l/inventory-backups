@@ -3,6 +3,9 @@ plugins {
     id 'net.fabricmc.fabric-loom'
 }
 
+// Patrons in the in-game description.
+apply from: rootProject.file('gradle/supporters.gradle')
+
 dependencies {
     // Minecraft 26.3 is not obfuscated: no mappings, and mods are used as they are (no remapping).
     minecraft "com.mojang:minecraft:${minecraft_version}"
@@ -44,7 +47,7 @@ tasks.named('processResources', ProcessResources) {
             mod_license          : mod_license,
             mod_version          : mod_version,
             mod_authors          : mod_authors,
-            mod_description      : mod_description,
+            mod_description      : describeMod('json'),
             mod_url              : mod_url,
     ]
     inputs.properties replaceProperties
