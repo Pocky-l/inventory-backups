@@ -123,7 +123,7 @@ final class PlayerListPanel {
         Theme.vline(g, AdminScreen.SIDEBAR - 1, y, bottom - y, Theme.LINE);
         Theme.box(g, 6, y + 6, 144, 16, Theme.FIELD, field.isFocused() ? Theme.ACCENT : Theme.LINE_2);
         Theme.text(g, screen.mc().font, Component.literal("⌕"), 10, y + 10, Theme.MUTED);
-        field.extractRenderState(g, mx, my, 0);
+        field.extractRenderState(g);
 
         int cx = 6;
         int[] widths = filterWidths();

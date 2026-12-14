@@ -154,7 +154,7 @@ final class SearchPanel {
         Theme.hline(g, 0, y + BAR - 1, vw, Theme.LINE);
         Theme.box(g, 8, y + 6, 220, 16, Theme.FIELD, field.isFocused() ? Theme.ACCENT : Theme.LINE_2);
         Theme.text(g, font, Component.literal("⌕"), 12, y + 10, Theme.MUTED);
-        field.extractRenderState(g, mx, my, 0);
+        field.extractRenderState(g);
 
         int cx = 236;
         for (Mode option : Mode.values()) {

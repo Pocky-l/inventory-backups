@@ -84,9 +84,9 @@ public final class LivePlayerMenu extends ChestMenu {
         if (slot.container instanceof PaddedContainer padded && slot.getContainerSlot() >= padded.realSize()) {
             String key = padded.modSlot(slot.getContainerSlot());
             if (key != null) {
-                return super.addSlot(new ModSlot(padded, slot.getContainerSlot(), slot.x, slot.y, key));
+                return super.addSlot(new ModSlot(padded, slot, key));
             }
-            return super.addSlot(new LockedSlot(slot.container, slot.getContainerSlot(), slot.x, slot.y));
+            return super.addSlot(new LockedSlot(slot));
         }
         return super.addSlot(slot);
     }
@@ -104,8 +104,8 @@ public final class LivePlayerMenu extends ChestMenu {
         private final PaddedContainer padded;
         private final String key;
 
-        private ModSlot(PaddedContainer container, int slot, int x, int y, String key) {
-            super(container, slot, x, y);
+        private ModSlot(PaddedContainer container, Slot slot, String key) {
+            super(container, slot.getContainerSlot(), slot.x, slot.y, slot.getSection());
             this.padded = container;
             this.key = key;
         }

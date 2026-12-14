@@ -1,7 +1,6 @@
 package com.pockyl.inventorybackups.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -9,13 +8,16 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import org.jetbrains.annotations.Nullable;
 
 import com.pockyl.inventorybackups.Config;
@@ -24,6 +26,7 @@ import com.pockyl.inventorybackups.backup.BackupService;
 import com.pockyl.inventorybackups.index.ItemIndex;
 import com.pockyl.inventorybackups.index.SearchQuery;
 import com.pockyl.inventorybackups.index.SearchService;
+import com.pockyl.inventorybackups.permission.NodeCheck;
 import com.pockyl.inventorybackups.permission.Permissions;
 import com.pockyl.inventorybackups.storage.BackupStore;
 import com.pockyl.inventorybackups.ui.ChatUI;
@@ -59,50 +62,51 @@ public final class SearchCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("invsearch")
-                .requires(source -> Permissions.has(source, Permissions.SEARCH))
-                .then(Commands.literal("name").then(Commands.argument("text", StringArgumentType.greedyString())
-                        .executes(context -> search(context, SearchQuery.parse("name:" + StringArgumentType.getString(context, "text")),
+                .requires(NodeCheck.requires(Permissions.SEARCH))
+                .then(Commands.literal("name").then(Commands.argument("text", StringArgument.greedyString())
+                        .executes(context -> search(context, SearchQuery.parse("name:" + StringArgument.getString(context, "text")),
                                 null, 0, 0))))
                 .then(Commands.literal("ench").then(Commands.argument("enchantment", IdentifierArgument.id())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
-                                context.getSource().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).keySet(), builder))
+                        .suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggestResource(
+                                server.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).keySet(), builder)))
                         .executes(context -> search(context,
                                 SearchQuery.parse("ench:" + IdentifierArgument.getId(context, "enchantment")), null, 0, 0))))
-                .then(Commands.literal("trace").then(Commands.argument("fingerprint", StringArgumentType.word())
-                        .executes(context -> search(context, SearchQuery.fingerprint(StringArgumentType.getString(context, "fingerprint")),
+                .then(Commands.literal("trace").then(Commands.argument("fingerprint", StringArgument.word())
+                        .executes(context -> search(context, SearchQuery.fingerprint(StringArgument.getString(context, "fingerprint")),
                                 null, 0, 0))))
-                .then(Commands.literal("at").then(Commands.argument("time", StringArgumentType.string())
+                .then(Commands.literal("at").then(Commands.argument("time", StringArgument.string())
                         .then(item().executes(SearchCommands::searchAt))))
                 .then(Commands.literal("container").then(Commands.argument("pos", BlockPosArgument.blockPos())
                         .executes(context -> container(context, ""))
-                        .then(Commands.argument("since", StringArgumentType.word())
-                                .executes(context -> container(context, StringArgumentType.getString(context, "since"))))))
+                        .then(Commands.argument("since", StringArgument.word())
+                                .executes(context -> container(context, StringArgument.getString(context, "since"))))))
                 .then(item()
                         .executes(context -> searchItem(context, ALL_PLAYERS, ""))
-                        .then(Commands.argument("player", StringArgumentType.string())
-                                .suggests((context, builder) -> PlayerSuggestions.playersOr(ALL_PLAYERS, context, builder))
-                                .executes(context -> searchItem(context, StringArgumentType.getString(context, "player"), ""))
-                                .then(Commands.argument("since", StringArgumentType.word())
-                                        .executes(context -> searchItem(context, StringArgumentType.getString(context, "player"),
-                                                StringArgumentType.getString(context, "since")))))));
+                        .then(Commands.argument("player", StringArgument.string())
+                                .suggests(SuggestionProviders.serverOnly(PlayerSuggestions.playersOr(ALL_PLAYERS)))
+                                .executes(context -> searchItem(context, StringArgument.getString(context, "player"), ""))
+                                .then(Commands.argument("since", StringArgument.word())
+                                        .executes(context -> searchItem(context, StringArgument.getString(context, "player"),
+                                                StringArgument.getString(context, "since")))))));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, Identifier> item() {
-        return Commands.argument("item", IdentifierArgument.id()).suggests(SearchCommands::suggestItems);
+        return Commands.argument("item", IdentifierArgument.id()).suggests(SuggestionProviders.serverOnly(SearchCommands::suggestItems));
     }
 
     /** Items that were ever stored first, then every registered item. */
-    private static CompletableFuture<Suggestions> suggestItems(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestItems(MinecraftServer server, CommandContext<? extends SuggestionContext> context,
+                                                               SuggestionsBuilder builder) {
         BackupStore store = BackupService.store();
         ItemIndex index = BackupService.index();
         if (store == null || index == null) {
-            return SharedSuggestionProvider.suggestResource(BuiltInRegistries.ITEM.keySet(), builder);
+            return SuggestionContext.suggestResource(BuiltInRegistries.ITEM.keySet(), builder);
         }
         return store.call(index::itemIds).thenCompose(stored -> {
             String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
             stored.stream().sorted().filter(id -> id.startsWith(remaining) || id.startsWith("minecraft:" + remaining))
                     .forEach(builder::suggest);
-            return SharedSuggestionProvider.suggestResource(BuiltInRegistries.ITEM.keySet(), builder);
+            return SuggestionContext.suggestResource(BuiltInRegistries.ITEM.keySet(), builder);
         });
     }
 
@@ -126,7 +130,7 @@ public final class SearchCommands {
     }
 
     private static int searchAt(CommandContext<CommandSourceStack> context) {
-        String name = StringArgumentType.getString(context, "time");
+        String name = StringArgument.getString(context, "time");
         OptionalLong time = EntrySelector.parse(name);
         if (time.isEmpty() || time.getAsLong() == Long.MAX_VALUE) {
             ChatUI.error(context.getSource(), tr("inventorybackups.error.backup_not_found", value(name)));

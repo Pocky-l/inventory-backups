@@ -19,7 +19,7 @@ final class Inputs {
     }
 
     static KeyEvent key(int keyCode, int scanCode, int modifiers) {
-        return new KeyEvent(keyCode, scanCode, modifiers);
+        return new KeyEvent(keyCode, scanCode, modifiers, false);
     }
 
     static CharacterEvent character(int codePoint, int modifiers) {

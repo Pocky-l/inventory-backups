@@ -100,7 +100,8 @@ final class Theme {
         for (int i = 0; i < count; i++) {
             boolean cut = i == count - 1 && lines.size() > count;
             FormattedCharSequence line = cut
-                    ? ellipsize(font, Component.literal(lines.get(i).getString() + " " + lines.get(i + 1).getString()), width)
+                    ? ellipsize(font, Component.literal(lines.get(i).getString(FormattedText.DEFAULT_MAX_ITERATION) + " "
+                            + lines.get(i + 1).getString(FormattedText.DEFAULT_MAX_ITERATION)), width)
                     : Language.getInstance().getVisualOrder(lines.get(i));
             g.text(font, line, x, y + i * 10, color, false);
         }

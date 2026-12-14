@@ -50,7 +50,7 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
 
     @Override
     public boolean openKeyMatches(int keyCode, int scanCode) {
-        return KeyBindings.OPEN.isActiveAndMatches(InputConstants.getKey(new KeyEvent(keyCode, scanCode, 0)));
+        return KeyBindings.OPEN.isActiveAndMatches(InputConstants.getKey(new KeyEvent(keyCode, scanCode, 0, false)));
     }
 
     @Override

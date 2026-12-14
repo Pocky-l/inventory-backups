@@ -140,7 +140,7 @@ public final class CaptureTests {
                     Entry death = TestPlayers.entries(uuid).stream().filter(e -> e.trigger() == Trigger.DEATH).findFirst()
                             .orElseThrow(() -> GameTests.failure("No death entry"));
                     List<String> commands = new ArrayList<>();
-                    DeathAlerts.line(player, "test", death.time(), death.context(), true, true).visit((style, text) -> {
+                    DeathAlerts.line(player, "test", death.time(), death.context(), true, true).visitWithoutResult((style, text) -> {
                         if (style.getClickEvent() instanceof ClickEvent.RunCommand command) {
                             commands.add(command.command());
                         }

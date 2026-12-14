@@ -44,7 +44,7 @@ public final class FabricClientPlatform implements ClientPlatform {
 
     @Override
     public boolean openKeyMatches(int keyCode, int scanCode) {
-        return KeyBindings.OPEN.matches(new KeyEvent(keyCode, scanCode, 0)) && Minecraft.getInstance().hasControlDown();
+        return KeyBindings.OPEN.matches(new KeyEvent(keyCode, scanCode, 0, false)) && Minecraft.getInstance().hasControlDown();
     }
 
     @Override

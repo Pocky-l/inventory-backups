@@ -1,6 +1,7 @@
 package com.pockyl.inventorybackups.fabric;
 
-import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.fml.config.ModConfig;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -9,7 +10,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
-import net.neoforged.fml.config.ModConfig;
 
 import com.pockyl.inventorybackups.Config;
 import com.pockyl.inventorybackups.InventoryBackups;
@@ -23,7 +23,7 @@ import com.pockyl.inventorybackups.event.CommonEvents;
 public final class InventoryBackupsFabric implements ModInitializer {
     @Override
     public void onInitialize() {
-        ConfigRegistry.INSTANCE.register(InventoryBackups.MOD_ID, ModConfig.Type.COMMON, Config.SPEC, InventoryBackups.CONFIG_FILE);
+        ConfigRegistry.INSTANCE.register(InventoryBackups.MOD_ID, ModConfig.Type.LOCAL, Config.SPEC, InventoryBackups.CONFIG_FILE);
         FabricNetwork.register();
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> CommonEvents.registerCommands(dispatcher));

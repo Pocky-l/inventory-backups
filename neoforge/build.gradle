@@ -93,6 +93,8 @@ publishMods {
     file = tasks.named('jar', Jar).flatMap { it.archiveFile }
     displayName = "${mod_name} ${mod_version}+${minecraft_version} (NeoForge)"
     modLoaders.add('neoforge')
+    // NeoForge for 26.4 is itself still in beta.
+    type = BETA
 
     curseforge {
         curseforge_requires.split(',')*.trim().findAll().each { requires(it) }

@@ -381,7 +381,9 @@ public final class AdminScreen extends Screen {
     // ---------------------------------------------------------------------------------------------------------------
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX();
+        int mouseY = g.mouseY();
         tooltip = null;
         int mx = virtual(mouseX);
         int my = virtual(mouseY);
@@ -423,7 +425,7 @@ public final class AdminScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor g) {
         // The screen covers everything with its own background.
     }
 
