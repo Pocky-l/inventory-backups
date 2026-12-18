@@ -1,8 +1,7 @@
 package com.pockyl.inventorybackups.client.screen;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -110,7 +109,7 @@ final class TimelinePanel {
         return screen.model.from + (long) ((mouseX - trackX - 1) * span / Math.max(1, trackW - 3));
     }
 
-    void render(GuiGraphics g, int mx, int my) {
+    void render(GuiGraphicsExtractor g, int mx, int my) {
         Font font = screen.mc().font;
         TimelineModel model = screen.model;
         g.fill(x, y, x + w, y + HEIGHT, Theme.PANEL);
@@ -218,7 +217,7 @@ final class TimelinePanel {
         return width;
     }
 
-    private void renderLegend(GuiGraphics g, Font font) {
+    private void renderLegend(GuiGraphicsExtractor g, Font font) {
         int lx = x + w - 8;
         for (Trigger trigger : LEGEND) {
             Component label = Component.translatable("inventorybackups.ui.legend." + trigger.key());
@@ -230,7 +229,7 @@ final class TimelinePanel {
         }
     }
 
-    private void renderDensity(GuiGraphics g) {
+    private void renderDensity(GuiGraphicsExtractor g) {
         int bins = Math.max(1, (trackW - 2) / DENSITY_BIN);
         int[] counts = new int[bins];
         int max = 1;
@@ -250,7 +249,7 @@ final class TimelinePanel {
         }
     }
 
-    private void renderPin(GuiGraphics g, Font font, Long time, String label, int color) {
+    private void renderPin(GuiGraphicsExtractor g, Font font, Long time, String label, int color) {
         if (time == null || time < screen.model.from || time > screen.model.to) {
             return;
         }
@@ -260,7 +259,7 @@ final class TimelinePanel {
         Theme.text(g, font, label, px - 2, trackY - 8, 0xFF000000);
     }
 
-    private void renderTicks(GuiGraphics g, Font font) {
+    private void renderTicks(GuiGraphicsExtractor g, Font font) {
         long span = Math.max(1, screen.model.to - screen.model.from);
         int count = Math.max(2, trackW / 110);
         for (int i = 0; i <= count; i++) {
@@ -274,7 +273,8 @@ final class TimelinePanel {
     }
 
     private int sc(int virtual) {
-        return Math.round(virtual * screen.scale);
+        // Since 1.21.6 the scissor box goes through the pose, which already holds the screen scale.
+        return virtual;
     }
 
     boolean mouseClicked(double mx, double my, int button) {
@@ -312,7 +312,7 @@ final class TimelinePanel {
         if (my < y || my >= y + HEIGHT || mx < x) {
             return false;
         }
-        if (Screen.hasShiftDown()) {
+        if (Inputs.shiftDown()) {
             screen.model.pan(-amount * 0.25);
         } else {
             long around = mx >= trackX && mx < trackX + trackW ? timeAt(mx) : screen.model.selectedTime();

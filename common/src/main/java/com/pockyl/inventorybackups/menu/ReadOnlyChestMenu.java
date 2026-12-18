@@ -19,7 +19,7 @@ public final class ReadOnlyChestMenu extends ChestMenu {
     @Override
     protected Slot addSlot(Slot slot) {
         // Called from the super constructor, before this class's own fields exist: only the slot itself is used.
-        return super.addSlot(new LockedSlot(slot.container, slot.getContainerSlot(), slot.x, slot.y));
+        return super.addSlot(new LockedSlot(slot));
     }
 
     @Override

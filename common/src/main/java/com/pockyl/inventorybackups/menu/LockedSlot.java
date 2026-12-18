@@ -7,8 +7,9 @@ import net.minecraft.world.item.ItemStack;
 
 /** A slot that only shows its item. */
 final class LockedSlot extends Slot {
-    LockedSlot(Container container, int slot, int x, int y) {
-        super(container, slot, x, y);
+    /** Locks a copy of {@code slot}, in the same place and section. */
+    LockedSlot(Slot slot) {
+        super(slot.container, slot.getContainerSlot(), slot.x, slot.y, slot.getSection());
     }
 
     @Override

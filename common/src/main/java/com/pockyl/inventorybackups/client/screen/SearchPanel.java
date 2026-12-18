@@ -1,17 +1,17 @@
 package com.pockyl.inventorybackups.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import com.pockyl.inventorybackups.client.Formats;
 import com.pockyl.inventorybackups.network.Payloads;
@@ -102,11 +102,11 @@ final class SearchPanel {
             suggestions = List.of();
             return;
         }
-        Iterable<ResourceLocation> ids = mode == Mode.ENCHANTMENT && screen.mc().level != null
-                ? screen.mc().level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).keySet()
+        Iterable<Identifier> ids = mode == Mode.ENCHANTMENT && screen.mc().level != null
+                ? screen.mc().level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).keySet()
                 : BuiltInRegistries.ITEM.keySet();
         List<String> found = new ArrayList<>();
-        for (ResourceLocation id : ids) {
+        for (Identifier id : ids) {
             String full = id.toString();
             if (id.getPath().contains(text) || full.startsWith(text)) {
                 found.add(full);
@@ -147,14 +147,14 @@ final class SearchPanel {
         screen.runSearch(query, player, PERIODS[period], 0);
     }
 
-    void render(GuiGraphics g, int mx, int my) {
+    void render(GuiGraphicsExtractor g, int mx, int my) {
         Font font = screen.mc().font;
         int vw = screen.vw;
         g.fill(0, y, vw, y + BAR, Theme.PANEL);
         Theme.hline(g, 0, y + BAR - 1, vw, Theme.LINE);
         Theme.box(g, 8, y + 6, 220, 16, Theme.FIELD, field.isFocused() ? Theme.ACCENT : Theme.LINE_2);
         Theme.text(g, font, Component.literal("⌕"), 12, y + 10, Theme.MUTED);
-        field.render(g, mx, my, 0);
+        field.extractRenderState(g);
 
         int cx = 236;
         for (Mode option : Mode.values()) {
@@ -179,8 +179,7 @@ final class SearchPanel {
         renderTrail(g, font, itemsWidth + holdersWidth, columnTop, vw - itemsWidth - holdersWidth, mx, my);
 
         if (showSuggestions && field.isFocused() && !suggestions.isEmpty()) {
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 300);
+            g.nextStratum();
             int sy = y + 23;
             Theme.box(g, 8, sy, 220, suggestions.size() * 18 + 2, Theme.FIELD, Theme.ACCENT);
             for (int i = 0; i < suggestions.size(); i++) {
@@ -191,14 +190,13 @@ final class SearchPanel {
                     g.fill(9, ry, 227, ry + 18, Theme.ACCENT_DIM);
                 }
                 if (mode == Mode.ITEM) {
-                    BuiltInRegistries.ITEM.getOptional(ResourceLocation.tryParse(id)).ifPresent(item -> g.renderItem(new ItemStack(item),
+                    BuiltInRegistries.ITEM.getOptional(Identifier.tryParse(id)).ifPresent(item -> g.item(new ItemStack(item),
                             11, ry + 1));
                 }
                 Theme.text(g, font, Component.literal(idPath(id)), 31, ry + 5, 150, on ? Theme.TEXT : Theme.MUTED);
                 int colon = id.indexOf(':');
                 Theme.textRight(g, font, Component.literal(colon < 0 ? "" : id.substring(0, colon)), 224, ry + 5, Theme.FAINT);
             }
-            g.pose().popPose();
         }
     }
 
@@ -214,12 +212,12 @@ final class SearchPanel {
                 result.query(), result.holders().size(), now, result.trail().size());
     }
 
-    private int chip(GuiGraphics g, Font font, int cx, int cy, Component label, boolean on) {
+    private int chip(GuiGraphicsExtractor g, Font font, int cx, int cy, Component label, boolean on) {
         return chip(g, font, cx, cy, label, on, Integer.MAX_VALUE);
     }
 
     /** A toggle chip; one wider than {@code maxWidth} (the last one on a narrow screen) gets its label cut. */
-    private int chip(GuiGraphics g, Font font, int cx, int cy, Component label, boolean on, int maxWidth) {
+    private int chip(GuiGraphicsExtractor g, Font font, int cx, int cy, Component label, boolean on, int maxWidth) {
         int w = Math.min(maxWidth, font.width(label) + 10);
         if (w < 16) {
             return 0;
@@ -229,13 +227,13 @@ final class SearchPanel {
         return w;
     }
 
-    private void header(GuiGraphics g, Font font, int x, int top, int w, Component title) {
+    private void header(GuiGraphicsExtractor g, Font font, int x, int top, int w, Component title) {
         Theme.text(g, font, title, x + 8, top + 4, w - 16, Theme.MUTED);
         Theme.hline(g, x, top + 15, w, Theme.LINE);
         Theme.vline(g, x + w - 1, top, bottom - top, Theme.LINE);
     }
 
-    private void renderItems(GuiGraphics g, Font font, int x, int top, int w, int mx, int my) {
+    private void renderItems(GuiGraphicsExtractor g, Font font, int x, int top, int w, int mx, int my) {
         header(g, font, x, top, w, Component.translatable("inventorybackups.ui.search.items"));
         if (result == null) {
             return;
@@ -255,7 +253,7 @@ final class SearchPanel {
             // The row for an item id stands for every stack of it, so it shows the plain item, not the stored sample.
             ItemStack shown = item.fingerprint().isEmpty() && !item.sample().isEmpty() ? new ItemStack(item.sample().getItem())
                     : item.sample();
-            g.renderItem(shown, x + 6, ry + 5);
+            g.item(shown, x + 6, ry + 5);
             Component name = shown.isEmpty() ? Component.literal(item.itemId()) : shown.getHoverName();
             Theme.text(g, font, name, x + 28, ry + 4, w - 34, item.fingerprint().isEmpty() ? Theme.TEXT : Theme.NAME);
             String shortPrint = item.fingerprint().substring(0, Math.min(6, item.fingerprint().length()));
@@ -276,7 +274,7 @@ final class SearchPanel {
         g.disableScissor();
     }
 
-    private void renderHolders(GuiGraphics g, Font font, int x, int top, int w, int mx, int my) {
+    private void renderHolders(GuiGraphicsExtractor g, Font font, int x, int top, int w, int mx, int my) {
         Component title = PERIODS[period] > 0
                 ? Component.translatable("inventorybackups.ui.search.holders_period",
                         Component.translatable("inventorybackups.ui.search.period."
@@ -365,7 +363,7 @@ final class SearchPanel {
         return steps;
     }
 
-    private void renderTrail(GuiGraphics g, Font font, int x, int top, int w, int mx, int my) {
+    private void renderTrail(GuiGraphicsExtractor g, Font font, int x, int top, int w, int mx, int my) {
         header(g, font, x, top, w, Component.translatable("inventorybackups.ui.search.trail"));
         if (result == null) {
             return;
@@ -423,7 +421,8 @@ final class SearchPanel {
     }
 
     private int sc(int virtual) {
-        return Math.round(virtual * screen.scale);
+        // Since 1.21.6 the scissor box goes through the pose, which already holds the screen scale.
+        return virtual;
     }
 
     boolean mouseClicked(double mx, double my, int button) {
@@ -435,7 +434,7 @@ final class SearchPanel {
         }
         if (my >= y + 6 && my < y + 22 && mx >= 8 && mx < 228) {
             field.setFocused(true);
-            field.mouseClicked(mx, my, button);
+            field.mouseClicked(Inputs.click(mx, my, button), false);
             return true;
         }
         field.setFocused(false);
@@ -539,20 +538,20 @@ final class SearchPanel {
             return false;
         }
         switch (keyCode) {
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
                 submit();
                 return true;
             }
-            case GLFW.GLFW_KEY_DOWN -> {
+            case InputConstants.KEY_DOWN -> {
                 suggestion = Math.min(suggestions.size() - 1, suggestion + 1);
                 showSuggestions = true;
                 return true;
             }
-            case GLFW.GLFW_KEY_UP -> {
+            case InputConstants.KEY_UP -> {
                 suggestion = Math.max(0, suggestion - 1);
                 return true;
             }
-            case GLFW.GLFW_KEY_ESCAPE -> {
+            case InputConstants.KEY_ESCAPE -> {
                 if (showSuggestions) {
                     showSuggestions = false;
                 } else {
@@ -562,7 +561,7 @@ final class SearchPanel {
             }
             default -> {
                 String before = field.getValue();
-                boolean handled = field.keyPressed(keyCode, scanCode, modifiers);
+                boolean handled = field.keyPressed(Inputs.key(keyCode, scanCode, modifiers));
                 if (!before.equals(field.getValue())) {
                     updateSuggestions();
                 }
@@ -571,11 +570,11 @@ final class SearchPanel {
         }
     }
 
-    boolean charTyped(char codePoint, int modifiers) {
+    boolean charTyped(int codePoint, int modifiers) {
         if (!field.isFocused()) {
             return false;
         }
-        boolean handled = field.charTyped(codePoint, modifiers);
+        boolean handled = field.charTyped(Inputs.character(codePoint, modifiers));
         updateSuggestions();
         return handled;
     }

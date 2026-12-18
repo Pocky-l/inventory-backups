@@ -3,8 +3,9 @@ package com.pockyl.inventorybackups.command;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.server.MinecraftServer;
 
 import com.pockyl.inventorybackups.backup.BackupService;
 import com.pockyl.inventorybackups.storage.BackupStore;
@@ -29,26 +30,25 @@ public final class PlayerSuggestions {
     private PlayerSuggestions() {
     }
 
-    public static CompletableFuture<Suggestions> players(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-        return suggest(context, builder, null);
+    public static CompletableFuture<Suggestions> players(MinecraftServer server, CommandContext<? extends SuggestionContext> context,
+                                                         SuggestionsBuilder builder) {
+        return suggest(server, builder, null);
     }
 
     /** Like {@link #players}, with an extra first choice such as {@code *} for everyone. */
-    public static CompletableFuture<Suggestions> playersOr(String extra, CommandContext<CommandSourceStack> context,
-                                                          SuggestionsBuilder builder) {
-        return suggest(context, builder, extra);
+    public static ServerOnlyCustomSuggestion playersOr(String extra) {
+        return (server, context, builder) -> suggest(server, builder, extra);
     }
 
-    private static CompletableFuture<Suggestions> suggest(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder,
-                                                         String extra) {
+    private static CompletableFuture<Suggestions> suggest(MinecraftServer server, SuggestionsBuilder builder, String extra) {
         String typed = builder.getRemaining().toLowerCase(Locale.ROOT);
-        if (extra != null && SharedSuggestionProvider.matchesSubStr(typed, extra)) {
+        if (extra != null && SuggestionContext.matchesSubStr(typed, extra)) {
             builder.suggest(extra);
         }
         Set<String> online = new HashSet<>();
-        for (String name : context.getSource().getOnlinePlayerNames()) {
+        for (String name : server.getPlayerNames()) {
             online.add(name.toLowerCase(Locale.ROOT));
-            if (SharedSuggestionProvider.matchesSubStr(typed, name.toLowerCase(Locale.ROOT))) {
+            if (SuggestionContext.matchesSubStr(typed, name.toLowerCase(Locale.ROOT))) {
                 builder.suggest(name);
             }
         }
@@ -56,7 +56,7 @@ public final class PlayerSuggestions {
         if (store != null) {
             store.playerInfos().stream()
                     .filter(info -> !info.name().isEmpty() && !online.contains(info.name().toLowerCase(Locale.ROOT)))
-                    .filter(info -> SharedSuggestionProvider.matchesSubStr(typed, info.name().toLowerCase(Locale.ROOT)))
+                    .filter(info -> SuggestionContext.matchesSubStr(typed, info.name().toLowerCase(Locale.ROOT)))
                     .sorted(Comparator.comparingLong(PlayerInfo::lastSeen).reversed())
                     .limit(MAX_OFFLINE)
                     .forEach(info -> builder.suggest(info.name(),

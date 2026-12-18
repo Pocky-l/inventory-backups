@@ -1,15 +1,18 @@
 package com.pockyl.inventorybackups.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
-import net.minecraft.Util;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 import com.pockyl.inventorybackups.client.ClientConfig;
 import com.pockyl.inventorybackups.client.ClientSession;
@@ -378,15 +381,17 @@ public final class AdminScreen extends Screen {
     // ---------------------------------------------------------------------------------------------------------------
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX();
+        int mouseY = g.mouseY();
         tooltip = null;
         int mx = virtual(mouseX);
         int my = virtual(mouseY);
         boolean blocked = dialog != null;
         int pmx = blocked ? -1 : mx;
         int pmy = blocked ? -1 : my;
-        g.pose().pushPose();
-        g.pose().scale(scale, scale, 1);
+        g.pose().pushMatrix();
+        g.pose().scale(scale, scale);
         g.fill(0, 0, vw, vh, Theme.BG);
         renderTopBar(g, pmx, pmy);
         if (tab == Tab.TIMELINE) {
@@ -406,13 +411,13 @@ public final class AdminScreen extends Screen {
         renderStatus(g);
         renderToasts(g);
         if (dialog != null) {
-            g.pose().translate(0, 0, 400);
+            g.nextStratum();
             dialog.render(g, mx, my);
         }
-        g.pose().popPose();
+        g.pose().popMatrix();
         if (tooltip != null && dialog == null) {
             if (tooltip.stack().isEmpty()) {
-                g.renderComponentTooltip(font, tooltip.lines(), mouseX, mouseY);
+                g.setComponentTooltipForNextFrame(font, tooltip.lines(), mouseX, mouseY);
             } else {
                 ClientPlatform.INSTANCE.renderItemTooltip(g, font, tooltip.lines(), tooltip.stack(), mouseX, mouseY);
             }
@@ -420,11 +425,11 @@ public final class AdminScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor g) {
         // The screen covers everything with its own background.
     }
 
-    private void renderTopBar(GuiGraphics g, int mx, int my) {
+    private void renderTopBar(GuiGraphicsExtractor g, int mx, int my) {
         g.fill(0, 0, vw, TOP, Theme.TOPBAR);
         Theme.hline(g, 0, TOP - 1, vw, Theme.LINE);
         Theme.text(g, font, title, 8, 7, Theme.ACCENT);
@@ -440,7 +445,7 @@ public final class AdminScreen extends Screen {
         Theme.textCentered(g, font, Component.literal("✕"), vw - 11, 7, hover ? Theme.TEXT : Theme.MUTED);
     }
 
-    private void tabButton(GuiGraphics g, Tab which, Component label, int x, int mx, int my) {
+    private void tabButton(GuiGraphicsExtractor g, Tab which, Component label, int x, int mx, int my) {
         boolean active = tab == which;
         boolean hover = mx >= x && mx < x + 72 && my < TOP;
         if (active) {
@@ -451,7 +456,7 @@ public final class AdminScreen extends Screen {
         Theme.vline(g, x + 71, 0, TOP, Theme.LINE);
     }
 
-    private void renderWho(GuiGraphics g) {
+    private void renderWho(GuiGraphicsExtractor g) {
         PlayerRow row = model.player;
         if (row == null) {
             return;
@@ -479,7 +484,7 @@ public final class AdminScreen extends Screen {
         }
     }
 
-    private void renderStatus(GuiGraphics g) {
+    private void renderStatus(GuiGraphicsExtractor g) {
         int y = vh - STATUS;
         g.fill(0, y, vw, vh, Theme.TOPBAR);
         Theme.hline(g, 0, y, vw, Theme.LINE);
@@ -496,18 +501,15 @@ public final class AdminScreen extends Screen {
         Theme.textRight(g, font, Component.literal(String.join(" · ", granted)), vw - 8, y + 4, Theme.FAINT);
     }
 
-    private void renderToasts(GuiGraphics g) {
+    private void renderToasts(GuiGraphicsExtractor g) {
         int y = vh - STATUS - 6;
         for (int i = toasts.size() - 1; i >= 0; i--) {
             Toast toast = toasts.get(i);
             int w = Math.min(vw - 40, font.width(toast.message()) + 16);
             int x = (vw - w) / 2;
             y -= 18;
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 300);
             Theme.box(g, x, y, w, 16, Theme.PANEL_2, toast.ok() ? Theme.ADDED : Theme.REMOVED);
             Theme.text(g, font, toast.message(), x + 8, y + 4, w - 16, Theme.TEXT);
-            g.pose().popPose();
         }
     }
 
@@ -520,9 +522,10 @@ public final class AdminScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        double mx = mouseX / scale;
-        double my = mouseY / scale;
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int button = event.button();
+        double mx = event.x() / scale;
+        double my = event.y() / scale;
         if (dialog != null) {
             dialog.mouseClicked(mx, my, button);
             return true;
@@ -551,17 +554,17 @@ public final class AdminScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (dialog == null && tab == Tab.TIMELINE) {
-            timeline.mouseDragged(mouseX / scale, mouseY / scale);
+            timeline.mouseDragged(event.x() / scale, event.y() / scale);
         }
         return true;
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         timeline.mouseReleased();
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     @Override
@@ -579,24 +582,27 @@ public final class AdminScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.keycode();
+        int modifiers = event.modifiers();
         if (dialog != null) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (keyCode == InputConstants.KEY_ESCAPE) {
                 dialog = null;
-            } else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            } else if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
                 dialog.confirm();
             }
             return true;
         }
-        boolean ctrl = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
-        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+        boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
+        boolean shift = (modifiers & InputConstants.MOD_SHIFT) != 0;
         boolean typing = tab == Tab.SEARCH ? search.isTyping() : players.isTyping();
-        if (ctrl && keyCode == GLFW.GLFW_KEY_F && canSearch()) {
+        if (ctrl && keyCode == InputConstants.KEY_F && canSearch()) {
             tab = Tab.SEARCH;
             search.focus();
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_TAB && !typing) {
+        if (keyCode == InputConstants.KEY_TAB && !typing) {
             tab = tab == Tab.TIMELINE && canSearch() ? Tab.SEARCH : Tab.TIMELINE;
             return true;
         }
@@ -614,28 +620,28 @@ public final class AdminScreen extends Screen {
         if (!typing && tab == Tab.TIMELINE && timelineKey(keyCode, ctrl, shift)) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     private boolean timelineKey(int keyCode, boolean ctrl, boolean shift) {
         switch (keyCode) {
-            case GLFW.GLFW_KEY_LEFT -> step(shift ? -10 : -1);
-            case GLFW.GLFW_KEY_RIGHT -> step(shift ? 10 : 1);
-            case GLFW.GLFW_KEY_HOME -> select(0);
-            case GLFW.GLFW_KEY_END -> select(model.entries.size() - 1);
-            case GLFW.GLFW_KEY_SPACE -> togglePlay();
-            case GLFW.GLFW_KEY_D -> select(model.previousDeath());
-            case GLFW.GLFW_KEY_A -> {
+            case InputConstants.KEY_LEFT -> step(shift ? -10 : -1);
+            case InputConstants.KEY_RIGHT -> step(shift ? 10 : 1);
+            case InputConstants.KEY_HOME -> select(0);
+            case InputConstants.KEY_END -> select(model.entries.size() - 1);
+            case InputConstants.KEY_SPACE -> togglePlay();
+            case InputConstants.KEY_D -> select(model.previousDeath());
+            case InputConstants.KEY_A -> {
                 if (ctrl) {
                     inventory.selectAll();
                 } else {
                     timeline.pin(true);
                 }
             }
-            case GLFW.GLFW_KEY_B -> timeline.pin(false);
-            case GLFW.GLFW_KEY_C -> details.cycleBase();
-            case GLFW.GLFW_KEY_UP -> players.step(-1);
-            case GLFW.GLFW_KEY_DOWN -> players.step(1);
+            case InputConstants.KEY_B -> timeline.pin(false);
+            case InputConstants.KEY_C -> details.cycleBase();
+            case InputConstants.KEY_UP -> players.step(-1);
+            case InputConstants.KEY_DOWN -> players.step(1);
             default -> {
                 return false;
             }
@@ -644,14 +650,14 @@ public final class AdminScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(char codePoint, int modifiers) {
+    public boolean charTyped(CharacterEvent event) {
         if (dialog != null) {
             return true;
         }
         if (tab == Tab.SEARCH) {
-            return search.charTyped(codePoint, modifiers);
+            return search.charTyped(event.codepoint(), 0);
         }
-        return players.charTyped(codePoint, modifiers);
+        return players.charTyped(event.codepoint(), 0);
     }
 
     @Override
@@ -663,7 +669,7 @@ public final class AdminScreen extends Screen {
         dialog = null;
     }
 
-    void playerFace(GuiGraphics g, UUID player, int x, int y) {
+    void playerFace(GuiGraphicsExtractor g, UUID player, int x, int y) {
         players.face(g, player, x, y);
     }
 

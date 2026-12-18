@@ -17,13 +17,13 @@
     "main": ["com.pockyl.inventorybackups.fabric.InventoryBackupsFabric"],
     "client": ["com.pockyl.inventorybackups.fabric.InventoryBackupsFabricClient"]
   },
-  "mixins": ["inventorybackups.fabric.mixins.json"],
+  "mixins": ["inventorybackups.common.mixins.json", "inventorybackups.fabric.mixins.json"],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "fabric-api": ">=${fabric_api_version}",
-    "forgeconfigapiport": ">=21.1.0",
-    "minecraft": "${minecraft_version}",
-    "java": ">=21"
+    "forgeconfigapiport": ">=26.4.0",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25"
   },
   "suggests": {
     "accessories": "*",

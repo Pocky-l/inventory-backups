@@ -1,8 +1,6 @@
 package com.pockyl.inventorybackups.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -12,9 +10,14 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionProviderCheck;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -33,6 +36,7 @@ import com.pockyl.inventorybackups.backup.Restorer;
 import com.pockyl.inventorybackups.menu.LivePlayerMenu;
 import com.pockyl.inventorybackups.menu.ReadOnlyChestMenu;
 import com.pockyl.inventorybackups.network.ServerRequests;
+import com.pockyl.inventorybackups.permission.NodeCheck;
 import com.pockyl.inventorybackups.permission.Permissions;
 import com.pockyl.inventorybackups.storage.BackupStore;
 import com.pockyl.inventorybackups.storage.Entry;
@@ -51,7 +55,6 @@ import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Predicate;
 
 import static com.pockyl.inventorybackups.ui.ChatUI.value;
 import static com.pockyl.inventorybackups.ui.Texts.tr;
@@ -76,7 +79,7 @@ public final class BackupCommands {
 
     private static LiteralArgumentBuilder<CommandSourceStack> tree(BackupKind kind) {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(kind.id())
-                .requires(Permissions::hasAny)
+                .requires(NodeCheck.requiresAny())
                 .executes(context -> {
                     ChatUI.showHelp(context.getSource(), kind);
                     return 1;
@@ -85,11 +88,11 @@ public final class BackupCommands {
                         .executes(context -> openLive(context, kind))))
                 .then(Commands.literal("list").requires(needs(Permissions.VIEW)).then(target()
                         .executes(context -> list(context, kind, "", 1))
-                        .then(Commands.argument("filter", StringArgumentType.string())
-                                .executes(context -> list(context, kind, StringArgumentType.getString(context, "filter"), 1))
-                                .then(Commands.argument("page", IntegerArgumentType.integer(1))
-                                        .executes(context -> list(context, kind, StringArgumentType.getString(context, "filter"),
-                                                IntegerArgumentType.getInteger(context, "page")))))))
+                        .then(Commands.argument("filter", StringArgument.string())
+                                .executes(context -> list(context, kind, StringArgument.getString(context, "filter"), 1))
+                                .then(Commands.argument("page", IntegerArgument.integer(1))
+                                        .executes(context -> list(context, kind, StringArgument.getString(context, "filter"),
+                                                IntegerArgument.getInteger(context, "page")))))))
                 .then(Commands.literal("view").requires(needs(Permissions.VIEW)).then(target().then(backup()
                         .executes(context -> view(context, kind)))))
                 .then(Commands.literal("set").requires(needs(Permissions.RESTORE)).then(target().then(backup()
@@ -109,23 +112,24 @@ public final class BackupCommands {
         return root;
     }
 
-    private static Predicate<CommandSourceStack> needs(Permissions.Node node) {
-        return source -> Permissions.has(source, node);
+    private static PermissionProviderCheck<CommandSourceStack> needs(Permissions.Node node) {
+        return NodeCheck.requires(node);
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> target() {
-        return Commands.argument("target", StringArgumentType.string()).suggests(PlayerSuggestions::players);
+        return Commands.argument("target", StringArgument.string()).suggests(SuggestionProviders.serverOnly(PlayerSuggestions::players));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> backup() {
-        return Commands.argument("backup", StringArgumentType.string()).suggests(BackupCommands::suggestEntries);
+        return Commands.argument("backup", StringArgument.string()).suggests(SuggestionProviders.serverOnly(BackupCommands::suggestEntries));
     }
 
     /** The newest entries of the target, with their time and trigger as tooltip. */
-    private static CompletableFuture<Suggestions> suggestEntries(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestEntries(MinecraftServer server,
+                                                                 CommandContext<? extends SuggestionContext> context,
+                                                                 SuggestionsBuilder builder) {
         BackupStore store = BackupService.store();
-        Optional<ResolvedPlayer> target = PlayerResolver.resolve(context.getSource().getServer(),
-                StringArgumentType.getString(context, "target"));
+        Optional<ResolvedPlayer> target = PlayerResolver.resolve(server, StringArgument.getString(context, "target"));
         if (store == null || target.isEmpty()) {
             return builder.buildFuture();
         }
@@ -296,7 +300,7 @@ public final class BackupCommands {
         if (target.isEmpty()) {
             return;
         }
-        String name = StringArgumentType.getString(context, "backup");
+        String name = StringArgument.getString(context, "backup");
         OptionalLong time = EntrySelector.parse(name);
         if (time.isEmpty()) {
             ChatUI.error(context.getSource(), tr("inventorybackups.error.backup_not_found", value(name)));
@@ -373,7 +377,7 @@ public final class BackupCommands {
             ChatUI.error(context.getSource(), tr("inventorybackups.error.enderchest_disabled"));
             return Optional.empty();
         }
-        String name = StringArgumentType.getString(context, "target");
+        String name = StringArgument.getString(context, "target");
         Optional<ResolvedPlayer> target = PlayerResolver.resolve(context.getSource().getServer(), name);
         if (target.isEmpty()) {
             ChatUI.error(context.getSource(), tr("inventorybackups.error.player_not_found", value(name)));
